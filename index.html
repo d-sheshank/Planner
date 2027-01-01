@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plan my week</title>
+<meta name="claude:search" content="A free day and week planner anyone can try. It opens on a made-up person's week, with two more sample people to explore. Visitors can drag blocks, change times, tick things off, log lost time and track weekly targets, or answer a few questions to get their own plan, which is saved in their browser. Yellow header, colored schedule blocks, four tabs, made for phones. Also called a time blocking app, weekly schedule maker or life planner.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Plan your days around what matters. Explore a sample week or make your own.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section class="top">
+  <h1>Plan my week</h1>
+  <p>See where your hours go. Explore a sample week, or make your own.</p>
+  <div class="row" id="who" role="group" aria-label="Whose week to show"></div>
+  <p id="about"></p>
+</section>
+<nav aria-label="Views">
+  <button id="tab-today" data-tab="today">Today</button>
+  <button id="tab-week" data-tab="week">Week</button>
+  <button id="tab-plan" data-tab="plan">Plan</button>
+  <button id="tab-areas" data-tab="areas">Areas</button>
+</nav>
+<p id="status" role="status" hidden></p>
+
+<main id="view-today" hidden></main>
+<main id="view-week" hidden></main>
+<main id="view-plan" hidden>
+  <section id="starter" hidden></section>
+  <section class="tell" hidden>
+    <h2 id="tell-title"></h2>
+    <p>Say what matters, what has to happen and what gets in the way. This uses your own Claude account.</p>
+    <textarea id="tell" rows="4" aria-labelledby="tell-title" placeholder="For example: I want to sleep 7 hours and run three mornings a week. I lose an hour to my phone every evening."></textarea>
+    <div class="row"><button id="make" class="main">Make my plan</button></div>
+    <p id="heard" role="status"></p>
+  </section>
+  <section id="proposal" hidden></section>
+  <section id="days"></section>
+  <section id="losses"></section>
+  <section id="edit"></section>
+  <section id="keep"></section>
+</main>
+<main id="view-areas" hidden></main>
+
+<div id="toast" role="status" hidden></div>
+<dialog id="sheet" aria-label="Change the schedule"></dialog>
+
+<script src="criteria.js"></script>
+<script src="samples.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
