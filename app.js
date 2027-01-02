@@ -137,10 +137,68 @@
       <button class="main">Make my week</button></form>`;
   }
   const keepForm = () => tryIt(() => localStorage.setItem(KEY + '-form', JSON.stringify(form)));
+  const inClaude = !!window.claude, HOME = 'https://d-sheshank.github.io/Planner/'; // claude.ai blocks downloads and sharing from a page
+  const tell = t => { if ($('kept')) $('kept').textContent = t; };
+  function download(name, type, text) {
+    const a = document.createElement('a'), url = URL.createObjectURL(new Blob([text], { type })); a.href = url; a.download = name;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  const copyText = (text, done) => Promise.resolve().then(() => navigator.clipboard.writeText(text)).then(() => tell(done), () => { open.add('paste'); $('paste').closest('details').open = true; $('paste').value = text; $('paste').select(); tell('Copy the selected text in the box above.'); });
+  async function send(kind) {
+    const text = kind === 'text' ? Share.toText(plan) : '', url = text ? '' : location.href.split('#')[0] + '#plan=' + await Share.pack(plan);
+    if (navigator.share) try { await navigator.share(text ? { title: 'My week', text } : { title: 'A plan for the week', url }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    copyText(text || url, text ? 'Copied as text.' : 'Link copied. Paste it in a message to send it.');
+  }
+  // Make a plan from a file, a link or pasted text the visitor's own. Days changed by hand belong to the old plan, so they go.
+  function adopt(got) {
+    load('mine'); prev = plan; plan = got.plan; edits = got.logs || Object.fromEntries(Object.entries(edits).map(([k, { plan: _, ...l }]) => [k, l])); logs = { ...edits };
+    save(); show('today'); scrollTo(0, 0);
+  }
+  let arrived = null;
+  // Ask before a plan from outside takes the place of one that is already here.
+  function offer(got, from) {
+    if (!got) return false; arrived = got; const mine = all.people.mine?.plan;
+    $('sheet').innerHTML = `<div class="page"><h2 tabindex="-1" autofocus>${from}</h2><p>It has ${got.plan.areas.map(a => esc(a.name)).join(', ')}.</p><p>${mine ? `It takes the place of your own plan${got.logs ? ' and your daily entries' : ''}. ${got.logs ? 'Save yours as a file first if you want to keep it.' : 'You can go back to the previous plan under Plan.'}` : 'It becomes your own plan, saved in this browser.'}</p>
+      <div class="row"><button class="main" data-adopt>${mine ? 'Replace my plan' : 'Use this plan'}</button><button data-close>Not now</button></div></div>`;
+    $('sheet').showModal(); return true;
+  }
+  async function fromLink() {
+    if (!location.hash.startsWith('#plan=')) return;
+    const got = await Share.unpack(location.hash); tryIt(() => history.replaceState(null, '', location.pathname + location.search));
+    if ($('sheet').open) $('sheet').close(); if (!offer(got, 'Someone shared a plan')) say('This link does not hold a whole plan. Ask for it again.');
+  }
+  // Google Calendar takes one filled-in event at a time from a link, so the week is a short list to work through.
+  function openGoogle() {
+    $('sheet').innerHTML = `<div class="page"><h2 tabindex="-1" autofocus>Add to Google Calendar</h2><p>Tap a block, check its time in Google Calendar and save it. Then come back for the next one.</p><p>If Google Calendar shows "Does not repeat", set the days it repeats on before you save.</p>
+      ${[['wd', 'Weekdays, Monday to Friday'], ['we', 'Weekend, Saturday and Sunday']].map(([d, t]) => `<h3>${t}</h3><ul class="gcal">${Share.blocks(plan, d === 'we').map(x => `<li><a class="button" target="_blank" rel="noopener" data-added href="${esc(Share.google(plan, x.id, d, today()))}"><span>${esc(x.name)}<small>${C.clock(x.from)} to ${C.clock(x.to)}</small></span><b>Add</b></a></li>`).join('')}</ul>`).join('')}
+      <div class="row"><button class="main" data-close>Close</button></div></div>`;
+    $('sheet').showModal(); $('sheet').scrollTop = 0;
+  }
+  function openHelp() {
+    const part = (t, body) => `<h3>${t}</h3>${body}`;
+    $('sheet').innerHTML = `<div class="page"><h2 tabindex="-1" autofocus>How to use this planner</h2>
+      ${part('Make your plan', `<ol><li>Tap <b>My own</b> at the top. Maya, Leo and Nora are made-up examples.</li><li>Fill in your times and pick what you want time for, most important first.</li><li>Tap <b>Make my week</b>.</li></ol>`)}
+      ${part('Use it every day', `<ul><li><b>Today:</b> tick things off and log lost time.</li><li><b>Week:</b> see your hours and drag blocks to another time or day.</li><li><b>Plan:</b> change times, priorities and targets.</li><li><b>Areas:</b> see how you stand against your targets.</li></ul>`)}
+      ${part('Come back to it later', `<p>Your plan is saved in this browser and is here when you open the page again. An incognito tab forgets it, and clearing browsing data deletes it. Safari can also clear it after a week without a visit. To be safe, go to <b>Plan</b> and tap <b>Save as a file</b>. <b>Open a saved file</b> brings it back on any device.</p>`)}
+      ${part('Share it or move it', `<p>Go to <b>Plan</b> and tap <b>Share a link</b>. Whoever opens it gets their own copy, and later changes don't carry over. <b>Share as text</b> sends the times to a chat or notes app.</p>`)}
+      ${part('Use it with Google Calendar', `<ul><li><b>On a phone:</b> go to <b>Plan</b> and tap <b>Add to Google Calendar</b>. Tap a block, check its time and repeat days, and save it there. You can also tap any block in your schedule and add just that one.</li><li><b>The whole week at once, on a computer:</b> go to <b>Plan</b> and use <b>Save calendar file</b>. At calendar.google.com, open Settings, then <b>Import &amp; export</b>, and choose the file. Importing into a separate calendar makes it easy to remove later.</li></ul><p>Google Calendar doesn't follow later changes you make here.</p>`)}
+      ${part('Open it like an app', `<p>On Android, open the Chrome menu and choose <b>Add to Home screen</b>. On iPhone, use Share, then <b>Add to Home Screen</b>. The iPhone version keeps its own plans, so bring yours in with a file.</p>`)}
+      ${part('More than one person', `<p>Each person uses their own phone or browser profile. On a shared browser there is one <b>My own</b> plan.</p>`)}
+      ${inClaude ? `<p>Files, links and calendars work in the <a href="${HOME}">full version</a>.</p>` : ''}
+      <div class="row"><button class="main" data-close>Close</button></div></div>`;
+    $('sheet').showModal(); $('sheet').scrollTop = 0;
+  }
   function renderKeep() {
-    $('keep').innerHTML = `<h2>Keep or move a plan</h2><p class="soft">Plans are saved only in this browser. Clearing its data removes them. To use one on another device, copy it here and paste it there.</p>
-      <div class="row">${plan ? `<button data-copy>Copy ${who === 'mine' ? 'my' : 'this'} plan</button>` : ''}</div>
-      <label style="margin-top:14px">Paste a plan<textarea id="paste" rows="2" spellcheck="false"></textarea></label><div class="row" style="margin-top:10px"><button data-paste>Use the pasted plan</button>${who === 'mine' && plan ? '<button class="bare" data-reset>Delete my plan</button>' : ''}</div><p id="kept" role="status"></p>`;
+    const my = who === 'mine' ? 'my' : 'this';
+    $('keep').innerHTML = `<h2>Save, share and use elsewhere</h2><p class="soft">Plans are kept only in this browser. <button class="bare inline" data-help>How this works</button></p>
+      ${inClaude ? `<p>To save files, share links and fill a calendar, use the <a href="${HOME}">full version</a>. Copy a plan here and paste it there.</p>` : `${plan ? `<h3>Keep it for later</h3><p class="soft">The file holds the plan and your daily entries.</p>` : '<h3>Use a plan you saved</h3>'}<div class="row">${plan ? '<button data-save>Save as a file</button>' : ''}<button data-pickfile>Open a saved file</button><input type="file" id="file" aria-label="Saved plan file" hidden></div>
+      ${plan ? `<h3>Send it to an app or a person</h3><p class="soft">A link holds the whole plan, with targets, lost time and notes, but not your daily entries. Text holds only times and names.</p><div class="row"><button data-send="link">Share a link</button><button data-send="text">Share as text</button></div>
+      <h3>Put it in Google Calendar</h3><p class="soft">Works on a phone. Google Calendar opens with each block filled in, and you save it there.</p><div class="row"><button data-gcal>Add to Google Calendar</button></div>
+      <h3>Put the whole week in a calendar at once</h3><p class="soft">This saves a calendar file. Google Calendar imports it on a computer. Other calendar apps may open it on your phone.</p>
+      <div class="row"><label class="grow">Which days<select id="cal-days"><option value="week">Every week, until you remove it</option><option value="days">Only the next 7 days</option></select></label><button data-ics>Save calendar file</button></div>` : ''}`}
+      <details data-key="paste" ${open.has('paste') || inClaude ? 'open' : ''}><summary>Copy and paste a plan</summary>${plan ? `<div class="row"><button data-copy>Copy ${my} plan</button></div>` : ''}
+      <label style="margin:14px 0 10px">Paste a plan or a link<textarea id="paste" rows="2" spellcheck="false"></textarea></label><div class="row" style="margin-bottom:16px"><button data-paste>Use the pasted plan</button></div></details>
+      <p id="kept" role="status"></p>${who === 'mine' && plan ? '<button class="bare" data-reset>Delete my plan</button>' : ''}`;
   }
 
   function renderPlan(all = true) {
@@ -233,9 +291,10 @@
       <div class="row"><button type="button" data-longer="-15">15 min shorter</button><button type="button" data-longer="15">15 min longer</button></div>
       <label class="switch"><input type="checkbox" name="pin" ${sheet.pin ? 'checked' : ''}><span>Keep this start time<small>When off, it starts as soon as the block before it ends.</small></span></label>
       ${b && tab === 'week' && days.includes(d) ? `<label>Day<select name="day">${days.map(y => `<option value="${y}" ${y === d ? 'selected' : ''}>${esc(long(y))}</option>`).join('')}</select></label>` : ''}${scope(d)}
-      ${buttons(b ? '<div class="row"><button type="button" data-step="-1">Move earlier</button><button type="button" data-step="1">Move later</button><button type="button" class="bare" data-leave>Leave it out</button></div>' : '')}</form>`;
+      ${buttons(b ? '<div class="row"><button type="button" data-step="-1">Move earlier</button><button type="button" data-step="1">Move later</button><button type="button" class="bare" data-leave>Leave it out</button></div>' + addTo(d, id) : '')}</form>`;
     $('sheet').showModal();
   }
+  const addTo = (d, id) => { const url = Share.google(planOf(d), id, d, today()); return url ? `<p class="soft"><a class="button" target="_blank" rel="noopener" href="${esc(url)}">Add to Google Calendar</a>${isDate(d) ? '' : ` Check there that it repeats ${isWe(d) ? 'on Saturday and Sunday' : 'Monday to Friday'}.`}</p>` : ''; };
   function openTimes(d) {
     const p = planOf(d), trip = p.travel && !isWe(d); sheet = { d, times: true };
     $('sheet').innerHTML = `<form id="sheet-form"><h2 tabindex="-1" autofocus>${trip ? 'Sleep and travel' : 'Sleep'}</h2><div class="fields"><label>Wake up<input type="time" name="wake" value="${esc(p.wake)}" required></label><label>In bed<input type="time" name="bed" value="${esc(p.bed)}" required></label>${trip ? `<label>Travel there (min)<input name="out" value="${p.travel.out}" required ${number(240, 1)}></label><label>Travel back (min)<input name="back" value="${p.travel.back}" required ${number(240, 1)}></label>` : ''}</div>${isDate(d) ? scope(d).replace(/Every week\w+( day)?/, 'Every day') : '<p class="soft">Sleep times are the same on weekdays and weekend days.</p>'}${buttons()}</form>`;
@@ -255,7 +314,7 @@
     to !== d ? toDay(id, d, to, from, length) : change(d, all, p => C.retime(p, we, id, from, length, pin), result(id, pin ? from : undefined, length));
   }
   $('sheet').addEventListener('input', e => {
-    const v = $('sheet-form').elements, t = e.target; if (!v.from) return; v.to.setCustomValidity('');
+    const v = $('sheet-form')?.elements, t = e.target; if (!v?.from) return; v.to.setCustomValidity('');
     if (t === v.from && C.mins(t.value) !== null) { v.to.value = C.clock(C.mins(v.to.value) + C.mins(t.value) - C.mins(sheet.from)); sheet.from = t.value; v.pin.checked = true; }
   });
   // Where a block goes when it moves one place, counting only the blocks that are in the day.
@@ -380,6 +439,7 @@ Rules: paid work goes in the area with id "a-work". Split long work into a morni
   const at = (o, path) => path.split('.').reduce((x, k) => x?.[k], o);
   const put = (o, path, v) => { const k = path.split('.'), last = k.pop(); at(o, k.join('.')) ? at(o, k.join('.'))[last] = v : o[last] = v; };
   const copy = () => JSON.parse(JSON.stringify(plan));
+  document.addEventListener('click', e => { const a = e.target.closest('[data-added]'); if (a) a.querySelector('b').textContent = 'Opened'; });
   document.addEventListener('click', e => {
     if (swallow) { swallow = false; e.preventDefault(); return; }
     if (e.target === $('sheet')) { $('sheet').close(); return; }
@@ -390,11 +450,17 @@ Rules: paid work goes in the area with id "a-work". Split long work into a morni
       delete all.people[who]; load(who); save(false); show(plan ? tab : 'plan'); return;
     }
     if (d.choice) { form.picks = form.picks.includes(d.choice) ? form.picks.filter(x => x !== d.choice) : [...form.picks, d.choice]; keepForm(); renderStarter(); document.querySelector(`[data-choice="${d.choice}"]`)?.focus(); return; }
-    if ('copy' in d) { const text = JSON.stringify(plan); Promise.resolve().then(() => navigator.clipboard.writeText(text)).then(() => $('kept').textContent = 'Copied.', () => { $('paste').value = text; $('paste').select(); $('kept').textContent = 'Copy the selected text in the box above.'; }); return; }
+    if ('help' in d) { openHelp(); return; }
+    if ('gcal' in d) { openGoogle(); return; }
+    if ('copy' in d) { copyText(JSON.stringify(plan), 'Copied.'); return; }
+    if ('save' in d) { download(`plan-${who === 'mine' ? '' : who + '-'}${today()}.json`, 'application/json', Share.toFile(plan, logs)); tell('Saving the file. Look in your downloads.'); return; }
+    if ('ics' in d) { download('my-week.ics', 'text/calendar', $('cal-days').value === 'days' ? Share.nextDays(planOf, today()) : Share.everyWeek(plan, today())); tell('Saving the calendar file. Open it from your downloads.'); return; }
+    if ('pickfile' in d) { $('file').click(); return; }
+    if (d.send) { send(d.send); return; }
+    if ('adopt' in d) { $('sheet').close(); if (arrived) adopt(arrived); arrived = null; return; }
     if ('paste' in d) {
-      const p = C.clean(tryIt(() => JSON.parse($('paste').value)));
-      if (!p.areas.some(a => a.activities.length)) { $('kept').textContent = 'That is not a plan copied from this page.'; return; }
-      const old = who === 'mine' ? plan : all.people.mine?.plan; load('mine'); prev = old || null; plan = p; save(); show('today'); scrollTo(0, 0); return;
+      const text = $('paste').value, got = p => { if (!offer(p, 'Use this plan?')) tell('That is not a plan copied from this page.'); };
+      /#plan=/.test(text) ? Share.unpack(text).then(got) : got(Share.read(tryIt(() => JSON.parse(text)))); return;
     }
     if (d.tab) { show(d.tab); scrollTo(0, 0); return; }
     if (b.id === 'make') return void make();
@@ -429,6 +495,10 @@ Rules: paid work goes in the area with id "a-work". Split long work into a morni
   });
   document.addEventListener('change', e => {
     const t = e.target, d = t.dataset; if (!ready) return;
+    if (t.id === 'file') {
+      const f = t.files[0]; if (!f) return; t.value = '';
+      (f.size > 5e6 ? Promise.resolve('') : f.text()).then(x => { if (!offer(Share.read(tryIt(() => JSON.parse(x))), 'Open this plan?')) tell('That file was not saved from this page.'); }, () => tell('That file could not be read.')); return;
+    }
     if (t.id === 'win') { setLog(l => { l.win = { text: t.value.trim(), done: false }; }); return; }
     if (d.waster) { const c = copy(); c.wasters.find(w => w.id === d.waster).counted = t.checked; setPlan(c); renderDays(); return; }
     if (d.path) {
@@ -453,6 +523,7 @@ Rules: paid work goes in the area with id "a-work". Split long work into a morni
 
   // ---- Start
   load(typeof all.who === 'string' ? all.who : 'maya'); renderWho(); show(plan ? 'today' : 'plan');
+  fromLink(); addEventListener('hashchange', fromLink);
   // Describing a plan in words needs Claude. Where this page cannot reach it, the box stays hidden and everything else works.
   Promise.resolve(window.claude?.use?.('sample')).then(x => { if (!x) return; sample = x; if (tab === 'plan') renderPlan(false); }, () => {});
 }

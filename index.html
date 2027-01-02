@@ -3,16 +3,20 @@
 <head>
 <meta charset="utf-8">
 <title>Plan my week</title>
-<meta name="claude:search" content="A free day and week planner anyone can try. It opens on a made-up person's week, with two more sample people to explore. Visitors can drag blocks, change times, tick things off, log lost time and track weekly targets, or answer a few questions to get their own plan, which is saved in their browser. Yellow header, colored schedule blocks, four tabs, made for phones. Also called a time blocking app, weekly schedule maker or life planner.">
+<meta name="claude:search" content="A free day and week planner anyone can try. It opens on a made-up person's week, with two more sample people to explore. Visitors can drag blocks, change times, tick things off, log lost time and track weekly targets, or answer a few questions to get their own plan, which is saved in their browser. Plans can be saved as a file, shared as a link or put in a calendar. Yellow header, colored schedule blocks, four tabs, made for phones. Also called a time blocking app, weekly schedule maker or life planner.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Plan your days around what matters. Explore a sample week or make your own.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#ffd24a">
 </head>
 <body>
 <section class="top">
-  <h1>Plan my week</h1>
+  <div class="bar"><h1>Plan my week</h1><button data-help>Help</button></div>
   <p>See where your hours go. Explore a sample week, or make your own.</p>
   <div class="row" id="who" role="group" aria-label="Whose week to show"></div>
   <p id="about"></p>
@@ -48,6 +52,7 @@
 <dialog id="sheet" aria-label="Change the schedule"></dialog>
 
 <script src="criteria.js"></script>
+<script src="share.js"></script>
 <script src="samples.js"></script>
 <script src="app.js"></script>
 </body>

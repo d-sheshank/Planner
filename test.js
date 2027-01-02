@@ -99,3 +99,26 @@ test('the short form makes a usable plan, also without work or wishes', () => {
   const c = C.clean(S.fromForm(f)), s = C.schedule(c, false); assert.equal(s.cut.length, 0); assert.equal(C.clock(s.line.find(x => x.id === 'w1').from), '09:00');
   assert.ok(C.schedule(C.clean(S.fromForm({ ...f, work: 0, picks: [] })), false).line.length);
 });
+
+// ---- Files, links, text and calendars
+const H = require('./share.js');
+test('a file and a link bring back the same plan', async () => {
+  const p = C.clean(S.people[1].plan), logs = { '2027-01-01': { date: '2027-01-01', done: { w1: 3 }, lost: { wait: 15 }, last: ['wait'] } };
+  assert.deepEqual(H.read(JSON.parse(H.toFile(p, logs))), { plan: p, logs });
+  const link = 'https://x.test/#plan=' + await H.pack(p); assert.ok(link.length < 4000, link.length); assert.deepEqual((await H.unpack('Look: ' + link)).plan, p);
+  for (const x of ['#plan=zAAAA', '#plan=j!!', '#plan=', link.slice(0, -40)]) assert.equal(await H.unpack(x), null);
+  for (const x of [null, 5, [], {}, { plan: {} }]) assert.equal(H.read(x), null);
+});
+test('entries from a file keep only known shapes', () => {
+  assert.deepEqual(H.cleanLogs({ '2027-01-01': { done: { a: '<b>', b: 1 }, lost: { wait: 15, bad: 5 }, last: ['wait', 'x'], win: { text: 5 }, x: 1 }, nope: {}, '2027-01-02': null }),
+    { '2027-01-01': { date: '2027-01-01', done: { b: 1 }, lost: { wait: 15 }, last: ['wait'], win: { text: '5', done: false } }, '2027-01-02': { date: '2027-01-02' } });
+});
+test('the calendar repeats on the right days and passes midnight', () => {
+  const p = C.clean({ wake: '10:00', bed: '03:00', areas: [{ id: 'a', name: 'A', activities: [{ id: 'x', name: 'Read, write; rest', weekday: 1, weekend: 1, start: '00:30', weekendStart: '00:30' }] }] });
+  const ics = H.everyWeek(p, '2027-01-02'); // a Saturday
+  assert.match(ics, /DTSTART:20270105T003000\r\nDTEND:20270105T013000\r\nRRULE:FREQ=WEEKLY;BYDAY=TU,WE,TH,FR,SA\r\n/); assert.match(ics, /DTSTART:20270103T003000\r\n.*\r\nRRULE:FREQ=WEEKLY;BYDAY=MO,SU/);
+  assert.ok(ics.includes('SUMMARY:Read\\, write\\; rest')); assert.ok(ics.split('\r\n').every(l => Buffer.byteLength(l) <= 75));
+  const days = H.nextDays(() => p, '2027-01-02'); assert.equal(days.match(/BEGIN:VEVENT/g).length, 7); assert.ok(!days.includes('RRULE'));
+  const g = new URL(H.google(p, 'x', 'wd', '2027-01-02')).searchParams; assert.equal(g.get('dates'), '20270105T003000/20270105T013000'); assert.match(g.get('recur'), /TU/);
+  assert.equal(new URL(H.google(p, 'x', '2027-01-02', '2027-01-02')).searchParams.get('recur'), null);
+});
